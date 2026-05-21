@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Perch — Auto Presentation</title>
+  <link rel="icon" type="image/png" href="perchlogo.png">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --green:      #006A4D;
+      --green-mid:  #008F68;
+      --green-glow: #00B37E;
+      --dark:       #080E1A;
+      --dark-2:     #0F172A;
+      --dark-3:     #1E293B;
+      --dark-4:     #334155;
+      --slate:      #64748B;
+      --text:       #E2E8F0;
+      --muted:      #94A3B8;
+      --white:      #F8FAFC;
+      --amber:      #FBBF24;
+      --blue:       #60A5FA;
+    }
+    html, body { height: 100%; overflow: hidden; background: var(--dark); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', Helvetica, sans-serif; }
+
+    #deck { position: relative; width: 100vw; height: calc(100vh - 68px); overflow: hidden; }
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      padding: 36px 64px;
+      opacity: 0; pointer-events: none;
+      transform: translateY(20px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .slide.active   { opacity: 1; transform: translateY(0); pointer-events: all; }
+    .slide.dark     { background: linear-gradient(145deg, #060c16 0%, #0d1829 60%, #0f1f30 100%); color: var(--white); }
+    .slide.mid      { background: linear-gradient(145deg, #07111e 0%, #0b1a2e 100%); color: var(--white); }
+    .slide.hero     { background: radial-gradient(ellipse at 25% 60%, rgba(0,143,104,0.28) 0%, transparent 55%), radial-gradient(ellipse at 80% 20%, rgba(0,106,77,0.18) 0%, transparent 50%), linear-gradient(145deg, #040a13 0%, #0a1525 100%); color: var(--white); }
+    .slide.hero-end { background: radial-gradient(ellipse at 75% 55%, rgba(0,143,104,0.32) 0%, transparent 55%), linear-gradient(145deg, #040a13 0%, #081220 100%); color: var(--white); }
+
+    #progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,0.07); z-index: 200; }
+    #prog-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--green-glow)); transition: width 0.4s ease; }
+
+    .eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--green-glow); margin-bottom: 8px; }
+    .h2      { font-size: clamp(22px, 3vw, 38px); font-weight: 800; letter-spacing: -0.025em; line-height: 1.1; }
+    .h3      { font-size: clamp(13px, 1.6vw, 18px); font-weight: 700; line-height: 1.25; }
+    .body    { font-size: 13px; line-height: 1.65; color: var(--muted); }
+    .accent  { color: var(--green-glow); }
+    .bar     { width: 44px; height: 4px; background: linear-gradient(90deg, var(--green), var(--green-glow)); border-radius: 2px; margin: 10px 0 16px; }
+
+    .inner  { width: 100%; max-width: 1080px; }
+    .cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+    .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .cols-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    .card-glass { background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 18px; }
+    .card-challenge { background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.22); border-radius: 14px; padding: 18px; }
+    .card-answer    { background: rgba(0,106,77,0.1);   border: 1px solid rgba(0,179,126,0.2);  border-radius: 14px; padding: 18px; }
+
+    .stat   { text-align: center; padding: 18px 12px; }
+    .stat-n { font-size: clamp(26px, 3.5vw, 46px); font-weight: 900; color: var(--green-glow); line-height: 1; }
+    .stat-l { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.45; }
+
+    .feat     { background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; }
+    .feat-ico { width: 36px; height: 36px; border-radius: 10px; background: rgba(0,106,77,0.25); border: 1px solid rgba(0,179,126,0.2); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; color: var(--green-glow); }
+    .feat-nm  { font-size: 12px; font-weight: 700; color: #F1F5F9; margin-bottom: 3px; }
+    .feat-ds  { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+    .tag    { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
+    .tag-g  { background: rgba(0,179,126,0.15); color: var(--green-glow); }
+    .tag-b  { background: rgba(59,130,246,0.15); color: #60A5FA; }
+    .tag-a  { background: rgba(245,158,11,0.15); color: #FBBF24; }
+    .tag-p  { background: rgba(167,139,250,0.15); color: #A78BFA; }
+
+    .sq-badge { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 22px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; flex-shrink: 0; }
+
+    .arch-row   { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
+    .arch-box   { padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .arch-box-default { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); color: #CBD5E1; }
+    .arch-box-green   { background: rgba(0,106,77,0.3); border: 1px solid rgba(0,179,126,0.35); color: #6EE7B7; }
+    .arch-box-blue    { background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3); color: #93C5FD; }
+    .arch-box-amber   { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #FCD34D; }
+    .arch-layer { margin-bottom: 6px; }
+    .arch-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+    .arch-arrow-row { text-align: center; color: var(--slate); font-size: 14px; margin: 1px 0; }
+
+    .sec-item { display: flex; gap: 11px; align-items: flex-start; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
+    .sec-ico  { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .sec-t    { font-size: 12px; font-weight: 700; color: #F1F5F9; margin-bottom: 2px; }
+    .sec-d    { font-size: 10.5px; color: var(--muted); line-height: 1.45; }
+
+    .rm-item  { display: flex; align-items: flex-start; gap: 12px; padding: 11px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; }
+    .rm-phase { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; text-align: center; padding: 3px 0; min-width: 52px; border-radius: 6px; flex-shrink: 0; margin-top: 2px; }
+    .rm-t     { font-size: 12px; font-weight: 700; color: #F1F5F9; }
+    .rm-d     { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+
+    .blist    { list-style: none; display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+    .blist li { display: flex; gap: 9px; font-size: 12.5px; color: var(--text); line-height: 1.5; }
+    .blist li::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--green-glow); flex-shrink: 0; margin-top: 7px; }
+
+    .qlist    { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .qlist li { display: flex; gap: 8px; font-size: 12px; color: var(--muted); line-height: 1.5; font-style: italic; }
+    .qlist li::before { content: '↳'; color: var(--amber); flex-shrink: 0; font-style: normal; }
+
+    .compare-col { padding: 18px; border-radius: 14px; }
+    .compare-col.now  { background: rgba(100,116,139,0.1); border: 1px solid rgba(100,116,139,0.2); }
+    .compare-col.prod { background: rgba(0,106,77,0.14);   border: 1px solid rgba(0,179,126,0.25); }
+    .compare-head { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; }
+    .compare-row  { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--text); margin-bottom: 8px; line-height: 1.45; }
+    .compare-row svg { flex-shrink: 0; margin-top: 2px; }
+
+    .title-logo   { width: 80px; height: 80px; margin-bottom: 14px; }
+    .title-main   { font-size: clamp(60px, 10vw, 110px); font-weight: 900; letter-spacing: -0.05em; line-height: 1; background: linear-gradient(135deg, #fff 30%, #6EE7B7 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .title-sub    { font-size: clamp(13px, 1.8vw, 20px); color: var(--muted); font-weight: 400; margin-top: 12px; max-width: 520px; }
+    .title-badges { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+    .title-badge  { padding: 5px 14px; border: 1px solid rgba(255,255,255,0.13); border-radius: 99px; font-size: 11px; color: rgba(255,255,255,0.5); }
+
+    .big-cta  { font-size: clamp(30px, 4.5vw, 54px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; }
+
+    /* ── Animation system ──────────────────────────────────────────────── */
+    @keyframes fadeInUp   { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeInLeft { from { opacity:0; transform:translateX(-16px); } to { opacity:1; transform:translateX(0); } }
+    @keyframes spinIn     { from { opacity:0; transform:scale(0.7) rotate(-8deg); } to { opacity:1; transform:scale(1) rotate(0); } }
+    @keyframes gandalf-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-14px)} }
+    .feat,.sec-item,.rm-item,.stat,.arch-layer,.compare-col,.card-glass,.card-challenge,.card-answer { opacity:0; }
+    .slide.active .feat,.slide.active .sec-item,.slide.active .rm-item,.slide.active .stat,
+    .slide.active .arch-layer,.slide.active .compare-col,.slide.active .card-glass,
+    .slide.active .card-challenge,.slide.active .card-answer { animation: fadeInUp 0.45s ease both; }
+
+    .title-logo,.title-main,.title-sub,.title-badges { opacity:0; }
+    .slide.active .title-logo   { animation: spinIn   0.55s 0.1s  ease both; }
+    .slide.active .title-main   { animation: fadeInUp 0.6s  0.45s ease both; }
+    .slide.active .title-sub    { animation: fadeInUp 0.5s  0.75s ease both; }
+    .slide.active .title-badges { animation: fadeInUp 0.5s  1.0s  ease both; }
+
+    .eyebrow,.h2,.bar { opacity:0; }
+    .slide.active .eyebrow { animation: fadeInLeft 0.4s 0.08s ease both; }
+    .slide.active .h2      { animation: fadeInUp  0.5s 0.2s  ease both; }
+    .slide.active .bar     { animation: fadeInUp  0.3s 0.35s ease both; }
+
+    /* ── Control bar ───────────────────────────────────────────────────── */
+    #ctrl-bar {
+      position:fixed; bottom:0; left:0; right:0; height:68px;
+      background:rgba(4,8,18,0.96); backdrop-filter:blur(18px);
+      border-top:1px solid rgba(255,255,255,0.07);
+      display:flex; align-items:center; z-index:300;
+      transition:opacity 0.35s ease, transform 0.35s ease;
+    }
+    #ctrl-bar.hidden-bar { opacity:0; pointer-events:none; transform:translateY(8px); }
+    .ctrl-section { display:flex; align-items:center; gap:10px; padding:0 18px; }
+    .ctrl-section+.ctrl-section { border-left:1px solid rgba(255,255,255,0.07); }
+    .ctrl-section.grow { flex:1; justify-content:center; }
+
+    #ctrl-slide-info { display:flex; flex-direction:column; gap:4px; min-width:110px; }
+    #ctrl-slide-num  { font-size:11px; font-weight:700; color:rgba(255,255,255,0.4); font-variant-numeric:tabular-nums; letter-spacing:0.06em; }
+    #ctrl-mini-track { height:3px; width:90px; background:rgba(255,255,255,0.1); border-radius:3px; overflow:hidden; }
+    #ctrl-mini-fill  { height:100%; background:linear-gradient(90deg,var(--green),var(--green-glow)); border-radius:3px; transition:width 0.4s ease; }
+
+    .ctrl-btn { width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); color:rgba(255,255,255,0.6); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.15s,color 0.15s,transform 0.1s; flex-shrink:0; }
+    .ctrl-btn:hover { background:rgba(255,255,255,0.14); color:#fff; transform:scale(1.05); }
+    .ctrl-btn:active { transform:scale(0.95); }
+    #ctrl-play { width:42px; height:42px; background:linear-gradient(135deg,var(--green),var(--green-glow)); border:none; color:#fff; }
+    #ctrl-play:hover { filter:brightness(1.15); }
+
+    #ctrl-slide-title { font-size:12px; color:rgba(255,255,255,0.45); max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.ctrl-speed-grp { display:flex; gap:3px; }
+    .ctrl-speed-btn { padding:4px 8px; border-radius:6px; font-size:10px; font-weight:700; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); color:rgba(255,255,255,0.35); cursor:pointer; transition:all 0.15s; }
+    .ctrl-speed-btn.active { background:rgba(0,179,126,0.2); border-color:rgba(0,179,126,0.4); color:var(--green-glow); }
+    .ctrl-speed-btn:hover:not(.active) { background:rgba(255,255,255,0.1); color:rgba(255,255,255,0.7); }
+
+    .ctrl-toggle { padding:5px 11px; border-radius:7px; font-size:10px; font-weight:700; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.09); color:rgba(255,255,255,0.35); cursor:pointer; transition:all 0.15s; display:flex; align-items:center; gap:5px; }
+    .ctrl-toggle.active { background:rgba(0,179,126,0.15); border-color:rgba(0,179,126,0.35); color:var(--green-glow); }
+    .ctrl-dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
+
+    #nav-hint { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); font-size:10px; color:rgba(255,255,255,0.13); z-index:200; letter-spacing:0.12em; text-transform:uppercase; pointer-events:none; }
+  </style>
+</head>
+<body>
+
+<div id="progress"><div id="prog-fill"></div></div>
+<div id="nav-hint">← → Space · Click to advance</div>
+
+<div id="deck">
+
+<!-- ── 1. TITLE ──────────────────────────────────────────────────────────── -->
+<section class="slide hero active" id="s1" data-title="Welcome to Perch">
+  <div class="inner" style="text-align:center;display:flex;flex-direction:column;align-items:center">
+    <img src="perchlogo.png" class="title-logo" alt="Perch">
+    <div class="title-main">Perch</div>
+    <div class="title-sub">Smart Desk Booking for the Hybrid Era — built for the people, run for the business.</div>
+    <div class="title-badges">
+      <span class="title-badge">Hackathon 2026</span>
+      <span class="title-badge">Gandalf's Gang</span>
+      <span class="title-badge">Powered by Claude AI</span>
+      <span class="title-badge">Enterprise-ready architecture</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── 2. THE CHALLENGE ───────────────────────────────────────────────────── -->
+<section class="slide dark" id="s2" data-title="The Challenge">
+  <div class="inner">
+    <div class="eyebrow">LaunchPad '26 &nbsp;·&nbsp; Edition 01</div>
+    <div class="h2">Rethink how people <span class="accent">book a desk.</span></div>
+    <div class="bar"></div>
+<div style="display:grid;grid-template-columns:2fr 3fr;gap:22px;align-items:stretch">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-answer" style="padding:14px">
+          <div style="font-size:10px;font-weight:800;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Prompt 01</div>
+          <div style="font-size:12px;font-weight:700;color:#F1F5F9;margin-bottom:5px">Finding &amp; Booking</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.5">How does someone know which desks are actually available before they decide to come in?</div>
+        </div>
+        <div class="card-answer" style="padding:14px">
+          <div style="font-size:10px;font-weight:800;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Prompt 05</div>
+          <div style="font-size:12px;font-weight:700;color:#F1F5F9;margin-bottom:5px">Admin &amp; Policy</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.5">How should leadership see utilisation without vendor-supplied reporting?</div>
+        </div>
+        <div class="card-answer" style="padding:14px">
+          <div style="font-size:10px;font-weight:800;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">Prompt 06</div>
+          <div style="font-size:12px;font-weight:700;color:#F1F5F9;margin-bottom:5px">Accessibility</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.5">What does a booking flow look like that works for everyone?</div>
+        </div>
+      </div>
+      <div style="background:rgba(0,106,77,0.14);border:1px solid rgba(0,179,126,0.3);border-radius:14px;padding:20px">
+        <div style="font-size:11px;font-weight:800;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:10px">Our Approach</div>
+        <div style="font-size:19px;font-weight:800;color:#F1F5F9;margin-bottom:16px;line-height:1.35">No booking. Desks are <span style="color:var(--green-glow)">automatically allocated</span> on arrival.</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:grid;grid-template-columns:140px 1fr;gap:0;font-size:13.5px;line-height:1.55">
+            <span style="color:#F1F5F9;font-weight:700">Desk preferences</span>
+            <span style="color:var(--muted)">— set once. Equipment needs, environment, and neighbourhood matched silently every time.</span>
+          </div>
+          <div style="display:grid;grid-template-columns:140px 1fr;gap:0;font-size:13.5px;line-height:1.55">
+            <span style="color:#F1F5F9;font-weight:700">Arrival time</span>
+            <span style="color:var(--muted)">— check in and the best available desk is allocated instantly. Earlier arrival, more choice.</span>
+          </div>
+          <div style="display:grid;grid-template-columns:140px 1fr;gap:0;font-size:13.5px;line-height:1.55">
+            <span style="color:#F1F5F9;font-weight:700">User history</span>
+            <span style="color:var(--muted)">— desks you've used before score higher, returning you to familiar spaces automatically.</span>
+          </div>
+          <div style="display:grid;grid-template-columns:140px 1fr;gap:0;font-size:13.5px;line-height:1.55">
+            <span style="color:#F1F5F9;font-weight:700">No no-shows</span>
+            <span style="color:var(--muted)">— nothing is held if you don't arrive. Capacity stays fluid for everyone.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<!-- ── 3. FEATURES ───────────────────────────────────────────────────────── -->
+<section class="slide dark" id="s3" data-title="What We Built">
+  <div class="inner">
+    <div class="eyebrow">What We Built</div>
+    <div class="h2">Two apps. <span class="accent">One platform.</span></div>
+    <div class="bar"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch">
+
+      <div style="background:rgba(0,106,77,0.08);border:1px solid rgba(0,179,126,0.2);border-radius:14px;padding:18px;display:flex;flex-direction:column">
+        <div style="font-size:10px;font-weight:800;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px">Colleague App</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;align-content:stretch">
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Dashboard</div><div class="feat-ds">Upcoming bookings, anchor day alerts, and team activity at a glance</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Floor Plan</div><div class="feat-ds">Live desk availability per floor and neighbourhood before you travel</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Who's In</div><div class="feat-ds">See which teammates are coming in, when, and where they're sitting</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">My Bookings</div><div class="feat-ds">View, modify, and manage all your upcoming desk sessions</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Team Bookings</div><div class="feat-ds">Coordinate group bookings so your team sits together</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Declare Attendance</div><div class="feat-ds">Signal your intent to come in — visible to teammates in Who's In</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">My Allocation</div><div class="feat-ds">View your assigned neighbourhood and desk preferences</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Feedback</div><div class="feat-ds">One-tap post-session feedback to rate your desk experience</div></div>
+        </div>
+      </div>
+
+      <div style="background:rgba(59,130,246,0.06);border:1px solid rgba(96,165,250,0.2);border-radius:14px;padding:18px">
+        <div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:12px">Admin App</div>
+        <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:7px">Reports</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Overview</div><div class="feat-ds">Site-wide utilisation summary across all floors</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Occupancy</div><div class="feat-ds">Daily and weekly desk occupancy trends</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Team Report</div><div class="feat-ds">Attendance patterns broken down by team</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">AI Analysis</div><div class="feat-ds">Claude-powered insights on utilisation data</div></div>
+        </div>
+        <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:7px">Settings</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Desk Config</div><div class="feat-ds">Set equipment, attributes, and accessibility flags per desk</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Anchor Days</div><div class="feat-ds">Configure expected attendance days by team or site</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Neighbourhoods</div><div class="feat-ds">Define and assign team zones across floors</div></div>
+          <div class="feat" style="padding:10px 12px"><div class="feat-nm">Rules</div><div class="feat-ds">Booking window, advance limits, and policy controls</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── 4. DEMO ────────────────────────────────────────────────────────────── -->
+<section class="slide hero-end" id="s4" data-title="Live Demo">
+  <div class="inner" style="display:flex;flex-direction:column;align-items:center;gap:18px">
+    <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
+      <div>
+        <div class="eyebrow">Live Demo</div>
+        <div class="big-cta">Let's see it <span class="accent">in action.</span></div>
+      </div>
+      <a href="http://localhost:3000" target="_blank" style="display:inline-flex;align-items:center;gap:9px;padding:10px 22px;background:linear-gradient(135deg,rgba(0,106,77,0.35),rgba(0,143,104,0.25));border:1px solid rgba(0,179,126,0.4);border-radius:12px;font-size:13px;font-weight:700;color:var(--green-glow);text-decoration:none;flex-shrink:0" onmouseover="this.style.background='linear-gradient(135deg,rgba(0,106,77,0.55),rgba(0,143,104,0.4))'" onmouseout="this.style.background='linear-gradient(135deg,rgba(0,106,77,0.35),rgba(0,143,104,0.25))'">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Open app
+      </a>
+    </div>
+    <!-- iPad landscape: 1024×330 scaled to fill container width, ~335px total height -->
+    <div style="width:100%">
+      <div style="background:#1a2332;border:1px solid rgba(255,255,255,0.12);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.6)">
+        <div style="display:flex;align-items:center;gap:7px;padding:9px 14px;background:#0f1a27;border-bottom:1px solid rgba(255,255,255,0.08)">
+          <div style="width:10px;height:10px;border-radius:50%;background:#FF5F57"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#FEBC2E"></div>
+          <div style="width:10px;height:10px;border-radius:50%;background:#28C840"></div>
+          <div style="flex:1;background:rgba(255,255,255,0.07);border-radius:6px;padding:3px 10px;font-size:10px;font-family:monospace;color:var(--muted);margin-left:6px">localhost:3000</div>
+        </div>
+        <div style="position:relative;overflow:hidden" id="demo-viewport">
+          <iframe id="demo-frame" src="http://localhost:3000" style="width:1024px;height:330px;border:none;display:block;transform-origin:top left" title="Perch App" onload="scaleDemoFrame();document.getElementById('demo-fallback').style.display='none'"></iframe>
+          <div id="demo-fallback" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0d1829">
+            <img src="perchlogo.png" width="54" height="54" alt="Perch" style="opacity:0.7">
+            <div style="text-align:center">
+              <div style="font-size:13px;font-weight:700;color:#E2E8F0;margin-bottom:6px">Start the server to preview here</div>
+              <code style="font-size:12px;background:rgba(255,255,255,0.07);padding:5px 12px;border-radius:6px;color:#00B37E;display:block;margin-bottom:10px">node server.js</code>
+              <div style="font-size:11px;color:#64748B">Then open via <span style="color:#94A3B8;font-family:monospace">localhost:3000/presentation-auto.html</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 5. ARCHITECTURE ───────────────────────────────────────────────────── -->
+<section class="slide dark" id="s11" data-title="Architecture">
+  <div class="inner">
+    <div class="eyebrow">Technical Architecture</div>
+    <div class="h2">Built to <span class="accent">demo fast</span> — designed to <span class="accent">scale</span></div>
+    <div class="bar"></div>
+    <div class="cols-2" style="gap:24px;align-items:start;margin-bottom:14px">
+      <div class="compare-col now">
+        <div class="compare-head" style="color:var(--muted)">Today — Hackathon Build</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Static HTML / CSS / JS — zero build step, runs anywhere</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>localStorage for all data — no database needed to demo</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Node.js server (50 lines) proxies Anthropic API calls</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Mock SSO — 50 realistic user profiles across 3 sites</div>
+      </div>
+      <div class="compare-col prod">
+        <div class="compare-head" style="color:var(--green-glow)">Production — Enterprise Target</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Azure Static Web Apps — global CDN, built-in SSL, CI/CD</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Azure SQL Database — managed, enterprise-grade</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Azure Functions — serverless API, scales to zero</div>
+        <div class="compare-row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>Azure AD (Entra ID) — real SSO, MFA, Conditional Access</div>
+      </div>
+    </div>
+    <div style="margin-top:6px">
+      <div class="arch-label" style="margin-bottom:10px">Request Flow</div>
+      <div style="display:flex;align-items:stretch;gap:0;width:100%">
+
+        <!-- User -->
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#CBD5E1">User</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">Browser<br>/ Device</div>
+        </div>
+
+        <!-- Arrow -->
+        <div style="display:flex;align-items:center;padding:0 4px;color:var(--slate);font-size:16px;flex-shrink:0">→</div>
+
+        <!-- Edge & Security -->
+        <div style="flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#FCD34D">Edge &amp; Security</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">DDoS Protection<br>TLS 1.3 · HSTS</div>
+        </div>
+
+        <!-- Arrow -->
+        <div style="display:flex;align-items:center;padding:0 4px;color:var(--slate);font-size:16px;flex-shrink:0">→</div>
+
+        <!-- Identity -->
+        <div style="flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#93C5FD">Identity</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">Entra ID SSO<br>MFA · Conditional Access</div>
+        </div>
+
+        <!-- Arrow -->
+        <div style="display:flex;align-items:center;padding:0 4px;color:var(--slate);font-size:16px;flex-shrink:0">→</div>
+
+        <!-- Application -->
+        <div style="flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(0,106,77,0.12);border:1px solid rgba(0,179,126,0.3);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#6EE7B7">Application</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">Static Web Apps<br>Azure Functions API</div>
+        </div>
+
+        <!-- Arrow -->
+        <div style="display:flex;align-items:center;padding:0 4px;color:var(--slate);font-size:16px;flex-shrink:0">→</div>
+
+        <!-- Data -->
+        <div style="flex:1.4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#93C5FD">Data</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">Azure SQL · Key Vault<br>App Insights</div>
+        </div>
+
+        <!-- Arrow -->
+        <div style="display:flex;align-items:center;padding:0 4px;color:var(--slate);font-size:16px;flex-shrink:0">→</div>
+
+        <!-- AI -->
+        <div style="flex:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.3);border-radius:10px;text-align:center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+          <div style="font-size:11px;font-weight:700;color:#C4B5FD">AI Layer</div>
+          <div style="font-size:9.5px;color:var(--muted);line-height:1.4">Anthropic Claude<br>Analysis</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 12. SECURITY & HOSTING ─────────────────────────────────────────────── -->
+<section class="slide dark" id="s12" data-title="Security & Hosting">
+  <div class="inner">
+    <div class="eyebrow">Enterprise Security &amp; Hosting</div>
+    <div class="h2">Zero Trust. <span class="accent">Defence in depth.</span> ~£133/month for 45,000 users.</div>
+    <div class="bar"></div>
+    <div class="cols-2" style="gap:20px;align-items:stretch">
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div class="sec-item" style="flex:1"><div class="sec-ico" style="background:rgba(59,130,246,0.15)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div><div class="sec-t">Authentication</div><div class="sec-d">Azure AD SAML / OIDC, MFA enforced, Conditional Access blocks non-compliant devices</div></div></div>
+        <div class="sec-item" style="flex:1"><div class="sec-ico" style="background:rgba(0,106,77,0.2)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6EE7B7" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="23 21 17 15"/><circle cx="20" cy="18" r="3"/></svg></div><div><div class="sec-t">Authorisation (RBAC)</div><div class="sec-d">Three roles: User, Manager, Admin. OAuth 2.0 scopes. Principle of least privilege.</div></div></div>
+        <div class="sec-item" style="flex:1"><div class="sec-ico" style="background:rgba(245,158,11,0.15)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></div><div><div class="sec-t">Encryption</div><div class="sec-d">TLS 1.3 in transit (HSTS). AES-256 at rest. Secrets in Key Vault — never in code.</div></div></div>
+        <div class="sec-item" style="flex:1"><div class="sec-ico" style="background:rgba(167,139,250,0.15)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><div><div class="sec-t">Audit &amp; GDPR</div><div class="sec-d">All events to Azure Monitor + Sentinel. GDPR: right-to-erasure, 13-month retention, UK data residency.</div></div></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div class="card-glass">
+          <div style="font-size:11px;font-weight:700;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Azure Static Web Apps</div>
+          <div style="font-size:12px;color:var(--text);line-height:1.6">Global CDN · &lt;50ms TTFB · Auto SSL · Push to main deploys in 60s · Preview per PR</div>
+        </div>
+        <div class="card-glass">
+          <div style="font-size:11px;font-weight:700;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Azure Functions (Serverless API)</div>
+          <div style="font-size:12px;color:var(--text);line-height:1.6">Scales to zero · Handles thousands of concurrent requests · Node.js runtime — direct port of existing proxy</div>
+        </div>
+        <div class="card-glass">
+          <div style="font-size:11px;font-weight:700;color:var(--green-glow);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">Estimated Monthly Cost (45,000 users)</div>
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:12px">
+            <div style="display:flex;justify-content:space-between;color:var(--text);border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:4px"><span>Azure Static Web Apps Standard (×2 apps)</span><span style="color:var(--green-glow)">~£14</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text);border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:4px"><span>Azure SQL S3 — 100 DTUs, 250GB storage †</span><span style="color:var(--green-glow)">~£118</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text);border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:4px"><span>Azure Functions (Consumption) — ~1.7M calls/mo</span><span style="color:var(--green-glow)">~£1</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--text);border-bottom:1px solid rgba(255,255,255,0.07);padding-bottom:4px"><span>Azure AD / Entra ID P1 *</span><span style="color:var(--green-glow)">£0</span></div>
+            <div style="display:flex;justify-content:space-between;color:var(--green-glow);font-weight:700;padding-top:4px"><span>Total estimate</span><span>~£133/mo</span></div>
+          </div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--slate);line-height:1.5">* Entra ID P1 included in M365 E3/E5. App Insights within free tier (5 GB/mo). † S3 required: peak Monday load (~6 users/sec) drives ~100–125 DB queries/sec — S2 (50 DTUs) insufficient.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 13. ROADMAP ────────────────────────────────────────────────────────── -->
+
+<!-- ── Q&A ─────────────────────────────────────────────────────────────────── -->
+<section class="slide hero" id="s-qa" data-title="Q&A">
+  <div class="inner" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px">
+      <div class="eyebrow" style="font-size:13px;letter-spacing:0.18em">Gandalf's Gang</div>
+      <div class="h2" style="font-size:clamp(54px,8vw,100px);letter-spacing:-0.04em">The <span class="accent">End</span></div>
+      <div class="bar" style="margin:4px auto 0"></div>
+      <div style="font-size:16px;color:var(--muted);line-height:1.75">Thank you for watching.<br>We'd love to hear your questions.</div>
+  </div>
+</section>
+
+</div><!-- /deck -->
+
+<!-- ── Control Bar ──────────────────────────────────────────────────────── -->
+<div id="ctrl-bar">
+  <div class="ctrl-section">
+    <div id="ctrl-slide-info">
+      <div id="ctrl-slide-num">1 / 14</div>
+      <div id="ctrl-mini-track"><div id="ctrl-mini-fill" style="width:7.14%"></div></div>
+    </div>
+  </div>
+  <div class="ctrl-section">
+    <div id="ctrl-slide-title">Welcome to Perch</div>
+  </div>
+  <div style="position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px">
+    <button class="ctrl-btn" id="ctrl-prev" onclick="go(-1)" title="Previous (←)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <button class="ctrl-btn" id="ctrl-play" onclick="togglePlay()" title="Play / Pause (Space)">
+      <svg id="play-icon"  width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <svg id="pause-icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <button class="ctrl-btn" id="ctrl-next" onclick="go(1)" title="Next (→)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
+  <div class="ctrl-section">
+    <button class="ctrl-toggle active" id="ctrl-auto-btn" onclick="toggleAuto()">
+      <div class="ctrl-dot"></div>
+      <span id="auto-label">Auto</span>
+    </button>
+  </div>
+</div>
+
+<script>
+  const slides  = Array.from(document.querySelectorAll('.slide'));
+  const total   = slides.length;
+  let cur       = 0;
+  let isPlaying = false;
+  let autoAdv   = true;
+  let rate      = 1.0;
+  let autoTimer = null;
+
+  const ANIM_SEL = '.feat,.sec-item,.rm-item,.stat,.arch-layer,.compare-col,.card-glass,.card-challenge,.card-answer';
+
+  function go(delta) {
+    clearAutoTimer();
+    const next = ((cur + delta) % total + total) % total;
+    activateSlide(next);
+    if (isPlaying) scheduleAutoAdvance();
+  }
+
+  function activateSlide(n) {
+    const prev = slides[cur];
+    cur = n;
+    const slide = slides[cur];
+    prev.classList.remove('active');
+    prev.querySelectorAll(ANIM_SEL).forEach(el => { el.style.animation = 'none'; el.style.animationDelay = ''; });
+    slide.classList.add('active');
+    slide.offsetHeight;
+    Array.from(slide.querySelectorAll(ANIM_SEL)).forEach((el, i) => {
+      el.style.animation = '';
+      el.style.animationDelay = (0.3 + i * 0.09) + 's';
+    });
+    updateHUD();
+  }
+
+  function updateHUD() {
+    const pct = ((cur + 1) / total * 100).toFixed(2) + '%';
+    document.getElementById('prog-fill').style.width      = pct;
+    document.getElementById('ctrl-mini-fill').style.width = pct;
+    document.getElementById('ctrl-slide-num').textContent  = (cur + 1) + ' / ' + total;
+    document.getElementById('ctrl-slide-title').textContent = slides[cur].dataset.title || '';
+  }
+
+  function scheduleAutoAdvance() {
+    const ms = Math.round(8000 / rate);
+    autoTimer = setTimeout(() => {
+      if (cur < total - 1) go(1); else { isPlaying = false; updatePlayBtn(); }
+    }, ms);
+  }
+
+  function clearAutoTimer() { if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } }
+
+  function togglePlay() {
+    isPlaying = !isPlaying; updatePlayBtn();
+    if (isPlaying) scheduleAutoAdvance();
+    else clearAutoTimer();
+  }
+
+  function updatePlayBtn() {
+    document.getElementById('play-icon').style.display  = isPlaying ? 'none' : '';
+    document.getElementById('pause-icon').style.display = isPlaying ? '' : 'none';
+  }
+
+  function setSpeed(s) {
+    rate = s;
+    document.querySelectorAll('.ctrl-speed-btn').forEach(b => b.classList.toggle('active', parseFloat(b.dataset.speed) === s));
+    if (isPlaying) { clearAutoTimer(); scheduleAutoAdvance(); }
+  }
+
+  function toggleAuto() {
+    autoAdv = !autoAdv;
+    document.getElementById('ctrl-auto-btn').classList.toggle('active', autoAdv);
+    document.getElementById('auto-label').textContent = autoAdv ? 'Auto' : 'Manual';
+    if (!autoAdv) clearAutoTimer();
+    else if (isPlaying) scheduleAutoAdvance();
+  }
+
+  document.getElementById('ctrl-bar').classList.remove('hidden-bar');
+
+  document.addEventListener('keydown', e => {
+    if (['ArrowRight','ArrowDown'].includes(e.key)) { e.preventDefault(); go(1); }
+    if (['ArrowLeft','ArrowUp'].includes(e.key))    { e.preventDefault(); go(-1); }
+    if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  });
+  document.getElementById('deck').addEventListener('click', e => {
+    if (!e.target.closest('a') && !e.target.closest('button')) go(1);
+  });
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }, { passive: true });
+
+  Array.from(slides[0].querySelectorAll(ANIM_SEL)).forEach((el, i) => { el.style.animationDelay = (0.3 + i * 0.09) + 's'; });
+  updateHUD();
+
+  function scaleDemoFrame() {
+    const viewport = document.getElementById('demo-viewport');
+    const frame    = document.getElementById('demo-frame');
+    if (!viewport || !frame) return;
+    const containerW = viewport.parentElement.clientWidth;
+    const frameW     = 1024;
+    const frameH     = 330;
+    const scale      = containerW / frameW;
+    frame.style.transform = `scale(${scale})`;
+    viewport.style.height = (frameH * scale) + 'px';
+  }
+  window.addEventListener('resize', scaleDemoFrame);
+  scaleDemoFrame();
+</script>
+</body>
+</html>
